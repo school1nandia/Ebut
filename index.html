@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Энгийн Бутархайн Дөрвөн Үйлдэл - Интерактив Симуляци</title>
+    <!-- Tailwind CSS татах -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            margin-top: -7px;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        input[type=range].purple-slider::-webkit-slider-thumb {
+            background: #7c3aed;
+            box-shadow: 0 2px 6px rgba(124, 58, 237, 0.35);
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        /* Canvas container */
+        #canvas-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 360px;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+        }
+        /* Бутархай зураасны загвар */
+        .frac {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            line-height: 1.1;
+        }
+        .frac-num {
+            border-bottom: 2px solid currentColor;
+            padding: 0 4px 2px 4px;
+        }
+        .frac-den {
+            padding: 2px 4px 0 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-blue-200 selection:text-blue-900">
+
+    <!-- Дээд хэсэг (Header) -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-violet-600 flex items-center justify-center text-white font-bold text-lg shadow-md">
+                    a/b
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-800 leading-tight">Энгийн Бутархайн Дөрвөн Үйлдэл</h1>
+                    <p class="text-xs sm:text-sm text-slate-500">Нэмэх (+), Хасах (−), Үржүүлэх (×), Хуваах (÷) интерактив симуляци</p>
+                </div>
+            </div>
+
+            <!-- Үйлдэл сонгох товчлуурууд -->
+            <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200 w-full md:w-auto justify-center gap-1">
+                <button data-op="+" class="op-btn flex-1 md:flex-none px-4 py-1.5 rounded-lg text-sm font-bold bg-white text-blue-600 shadow-sm transition-all">
+                    + Нэмэх
+                </button>
+                <button data-op="-" class="op-btn flex-1 md:flex-none px-4 py-1.5 rounded-lg text-sm font-bold text-slate-600 hover:text-slate-900 transition-all">
+                    − Хасах
+                </button>
+                <button data-op="*" class="op-btn flex-1 md:flex-none px-4 py-1.5 rounded-lg text-sm font-bold text-slate-600 hover:text-slate-900 transition-all">
+                    × Үржүүлэх
+                </button>
+                <button data-op="/" class="op-btn flex-1 md:flex-none px-4 py-1.5 rounded-lg text-sm font-bold text-slate-600 hover:text-slate-900 transition-all">
+                    ÷ Хуваах
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Үндсэн хэсэг (Main Content) -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Зүүн тал: Canvas дүрслэл ба Удирдлага (7 багана) -->
+            <div class="lg:col-span-7 flex flex-col gap-5">
+                
+                <!-- Илэрхийллийн том дэлгэц -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">Одоогийн илэрхийлэл</span>
+                        <div id="expression-display" class="text-2xl sm:text-3xl font-extrabold text-slate-800 flex items-center gap-3">
+                            <!-- JS-ээр шинэчлэгдэнэ -->
+                        </div>
+                    </div>
+                    <div id="anim-status-badge" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                        <span>Гулсуурыг өөрчлөх эсвэл 'Эхлүүлэх' дарна уу</span>
+                    </div>
+                </div>
+
+                <!-- Canvas Дэлгэц -->
+                <div class="bg-white rounded-2xl p-2 shadow-sm border border-slate-200 flex-grow flex flex-col">
+                    <div id="canvas-wrapper" class="flex-grow bg-slate-50 rounded-xl overflow-hidden border border-slate-100">
+                        <canvas id="simCanvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Удирдлагын товчлуурууд ба Гулсуурууд -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-5">
+                    
+                    <!-- Товчлуурууд: Эхлүүлэх, Зогсоох, Дахин эхлүүлэх -->
+                    <div class="flex flex-wrap items-center justify-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+                        <div class="flex flex-wrap gap-2.5 w-full sm:w-auto justify-center">
+                            <button id="btn-start" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm shadow-sm shadow-emerald-200 transition-all flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                                Эхлүүлэх
+                            </button>
+                            <button id="btn-stop" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-semibold text-sm shadow-sm shadow-amber-200 transition-all flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z"/></svg>
+                                Зогсоох
+                            </button>
+                            <button id="btn-reset" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 active:scale-95 text-white font-semibold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                Дахин эхлүүлэх
+                            </button>
+                        </div>
+
+                        <button id="btn-random" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-sm border border-indigo-200 transition-all">
+                            🎲 Санамсаргүй бутархай
+                        </button>
+                    </div>
+
+                    <!-- Гулсуур (Sliders) Хэсэг: Хувьсагч 1 (I бутархай) ба Хувьсагч 2 (II бутархай) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- ХУВЬСАГЧ 1: I Бутархай (n1 / d1) -->
+                        <div class="bg-blue-50/70 p-4 rounded-xl border border-blue-100 space-y-3">
+                            <div class="flex justify-between items-center border-b border-blue-200/60 pb-2">
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-blue-800">I Бутархай (Хувьсагч 1)</span>
+                                <span id="badge-frac1" class="px-2.5 py-0.5 rounded-lg bg-blue-600 text-white font-bold text-sm">1 / 2</span>
+                            </div>
+                            
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                    <span>Хүртвэр (a):</span>
+                                    <span id="val-n1" class="text-blue-700 font-bold">1</span>
+                                </div>
+                                <input type="range" id="slider-n1" min="1" max="8" step="1" value="1">
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                    <span>Хуваарь (b):</span>
+                                    <span id="val-d1" class="text-blue-700 font-bold">2</span>
+                                </div>
+                                <input type="range" id="slider-d1" min="2" max="8" step="1" value="2">
+                            </div>
+                        </div>
+
+                        <!-- ХУВЬСАГЧ 2: II Бутархай (n2 / d2) -->
+                        <div class="bg-purple-50/70 p-4 rounded-xl border border-purple-100 space-y-3">
+                            <div class="flex justify-between items-center border-b border-purple-200/60 pb-2">
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-purple-800">II Бутархай (Хувьсагч 2)</span>
+                                <span id="badge-frac2" class="px-2.5 py-0.5 rounded-lg bg-purple-600 text-white font-bold text-sm">1 / 3</span>
+                            </div>
+                            
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                    <span>Хүртвэр (c):</span>
+                                    <span id="val-n2" class="text-purple-700 font-bold">1</span>
+                                </div>
+                                <input type="range" id="slider-n2" class="purple-slider" min="1" max="8" step="1" value="1">
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                    <span>Хуваарь (d):</span>
+                                    <span id="val-d2" class="text-purple-700 font-bold">3</span>
+                                </div>
+                                <input type="range" id="slider-d2" class="purple-slider" min="2" max="8" step="1" value="3">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Баруун тал: Тооцооллын үр дүн ба Онолын тайлбар (5 багана) -->
+            <div class="lg:col-span-5 flex flex-col gap-5">
+                
+                <!-- Бодит цагийн тооцооллын үр дүн -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                        <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center text-sm">🧮</span>
+                        Тооцооллын үр дүн ба Бодолтын алхам
+                    </h2>
+
+                    <div class="space-y-4">
+                        <!-- Хариуны хураангуй картууд -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+                                <span class="text-xs text-emerald-700 font-semibold block">Хураагдсан хариу</span>
+                                <div id="result-simplified" class="text-2xl font-extrabold text-emerald-700 mt-1 flex justify-center items-center h-10">
+                                    5/6
+                                </div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                                <span class="text-xs text-slate-500 font-semibold block">Холимог бутархай / Аравтын</span>
+                                <div id="result-mixed" class="text-lg font-extrabold text-slate-800 mt-1 flex flex-col justify-center items-center h-10">
+                                    <span>0.833</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Алхам алхмаар бодолт -->
+                        <div class="bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-sm space-y-2.5 shadow-inner">
+                            <div class="text-xs text-slate-400 uppercase tracking-wider font-sans font-semibold mb-1">Алхамчилсан бодолт:</div>
+                            <div id="step-1" class="text-blue-300">1) Илэрхийлэл: 1/2 + 1/3</div>
+                            <div id="step-2" class="text-slate-300">2) Ижил хуваарьт оруулах: (1×3)/(2×3) + (1×2)/(3×2)</div>
+                            <div id="step-3" class="text-slate-300">3) Тооцоолол: 3/6 + 2/6 = 5/6</div>
+                            <div id="step-4" class="text-emerald-400 font-bold">4) Эцсийн хариу: 5/6</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Онолын тайлбар (Сонгосон үйлдэлд тохирч өөрчлөгдөнө) -->
+                <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 flex-grow">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                        <span class="w-7 h-7 rounded-lg bg-violet-100 text-violet-600 flex items-center justify-center text-sm">📘</span>
+                        Онолын тайлбар ба Дүрэм
+                    </h2>
+
+                    <div id="theory-content" class="space-y-3.5 text-sm text-slate-600 leading-relaxed">
+                        <!-- JS-ээр сонгосон үйлдлийн дагуу шинэчлэгдэнэ -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Доод хэсэг (Footer) -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-6">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+            Математикийн интерактив сургалтын хэрэглэгдэхүүн • Энгийн бутархайн дөрвөн үйлдэл
+        </div>
+    </footer>
+
+    <!-- JavaScript Логик ба Canvas Дүрслэл -->
+    <script>
+        // Төлөвийн хувьсагчид (State)
+        const state = {
+            n1: 1,          // I бутархайн хүртвэр
+            d1: 2,          // I бутархайн хуваарь
+            n2: 1,          // II бутархайн хүртвэр
+            d2: 3,          // II бутархайн хуваарь
+            op: '+',        // Үйлдэл: '+', '-', '*', '/'
+            isPlaying: false,
+            progress: 0     // Анимейшн явц (0.0 -> 1.0)
+        };
+
+        // DOM элементүүд
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('canvas-wrapper');
+
+        const sliderN1 = document.getElementById('slider-n1');
+        const sliderD1 = document.getElementById('slider-d1');
+        const sliderN2 = document.getElementById('slider-n2');
+        const sliderD2 = document.getElementById('slider-d2');
+
+        const valN1 = document.getElementById('val-n1');
+        const valD1 = document.getElementById('val-d1');
+        const valN2 = document.getElementById('val-n2');
+        const valD2 = document.getElementById('val-d2');
+        const badgeFrac1 = document.getElementById('badge-frac1');
+        const badgeFrac2 = document.getElementById('badge-frac2');
+
+        const expressionDisplay = document.getElementById('expression-display');
+        const animStatusBadge = document.getElementById('anim-status-badge');
+        const resultSimplified = document.getElementById('result-simplified');
+        const resultMixed = document.getElementById('result-mixed');
+
+        const step1 = document.getElementById('step-1');
+        const step2 = document.getElementById('step-2');
+        const step3 = document.getElementById('step-3');
+        const step4 = document.getElementById('step-4');
+        const theoryContent = document.getElementById('theory-content');
+
+        const btnStart = document.getElementById('btn-start');
+        const btnStop = document.getElementById('btn-stop');
+        const btnReset = document.getElementById('btn-reset');
+        const btnRandom = document.getElementById('btn-random');
+        const opBtns = document.querySelectorAll('.op-btn');
+
+        // Хамгийн их ерөнхий хуваагч (ХИЕХ / GCD) олох функц
+        function gcd(a, b) {
+            a = Math.abs(a);
+            b = Math.abs(b);
+            while (b !== 0) {
+                let t = b;
+                b = a % b;
+                a = t;
+            }
+            return a || 1;
+        }
+
+        // Хамгийн бага ерөнхий хуваагдагч (ХБЕХ / LCM) олох функц
+        function lcm(a, b) {
+            return Math.abs(a * b) / gcd(a, b);
+        }
+
+        // HTML бутархай үүсгэх туслах функц
+        function formatFracHTML(n, d, colorClass = '') {
+            if (d === 1) return `<span class="${colorClass}">${n}</span>`;
+            return `
+                <span class="frac ${colorClass}">
+                    <span class="frac-num">${n}</span>
+                    <span class="frac-den">${d}</span>
+                </span>
+            `;
+        }
+
+        // Canvas хэмжээг дэлгэцэнд тохируулах (Responsive High-DPI)
+        function resizeCanvas() {
+            const rect = wrapper.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Бутархайн дөрвөн үйлдлийн тооцоолол хийх
+        function calculateFractions() {
+            const { n1, d1, n2, d2, op } = state;
+            let resN = 0, resD = 1;
+            let rawN = 0, rawD = 1;
+            let s1 = '', s2 = '', s3 = '', s4 = '';
+
+            if (op === '+' || op === '-') {
+                const commonD = lcm(d1, d2);
+                const mult1 = commonD / d1;
+                const mult2 = commonD / d2;
+                const newN1 = n1 * mult1;
+                const newN2 = n2 * mult2;
+
+                rawD = commonD;
+                rawN = op === '+' ? (newN1 + newN2) : (newN1 - newN2);
+
+                s1 = `1) Илэрхийлэл: ${n1}/${d1} ${op === '+' ? '+' : '−'} ${n2}/${d2}`;
+                s2 = `2) Ерөнхий хуваарь (${commonD}): (${n1}×${mult1})/${commonD} ${op === '+' ? '+' : '−'} (${n2}×${mult2})/${commonD}`;
+                s3 = `3) Хүртвэрүүдийг үйлдэх: ${newN1}/${commonD} ${op === '+' ? '+' : '−'} ${newN2}/${commonD} = ${rawN}/${rawD}`;
+            } else if (op === '*') {
+                rawN = n1 * n2;
+                rawD = d1 * d2;
+
+                s1 = `1) Илэрхийлэл: ${n1}/${d1} × ${n2}/${d2}`;
+                s2 = `2) Хүртвэрийг хүртвэрээр, хуваарийг хуваариар: (${n1} × ${n2}) / (${d1} × ${d2})`;
+                s3 = `3) Үржвэр: ${rawN}/${rawD}`;
+            } else if (op === '/') {
+                rawN = n1 * d2;
+                rawD = d1 * n2;
+
+                s1 = `1) Илэрхийлэл: ${n1}/${d1} ÷ ${n2}/${d2}`;
+                s2 = `2) Урвуу бутархайгаар үржүүлэх: ${n1}/${d1} × ${d2}/${n2}`;
+                s3 = `3) Тооцоолол: (${n1} × ${d2}) / (${d1} × ${n2}) = ${rawN}/${rawD}`;
+            }
+
+            // Бутархайг хураах
+            const divisor = gcd(rawN, rawD);
+            resN = rawN / divisor;
+            resD = rawD / divisor;
+
+            // Хэрэв хуваарь сөрөг бол тэмдгийг хүртвэрт шилжүүлнэ
+            if (resD < 0) {
+                resN = -resN;
+                resD = -resD;
+            }
+
+            if (divisor > 1 && rawN !== 0) {
+                s4 = `4) ${divisor}-д хураавал: ${resN}/${resD}`;
+            } else {
+                s4 = `4) Эцсийн хариу: ${resD === 1 ? resN : `${resN}/${resD}`}`;
+            }
+
+            return { rawN, rawD, resN, resD, s1, s2, s3, s4 };
+        }
+
+        // UI болон Онолын тайлбарыг шинэчлэх
+        function updateUI() {
+            const { n1, d1, n2, d2, op } = state;
+
+            // Гулсуурын утгуудыг харуулах
+            valN1.textContent = n1;
+            valD1.textContent = d1;
+            valN2.textContent = n2;
+            valD2.textContent = d2;
+
+            sliderN1.value = n1;
+            sliderD1.value = d1;
+            sliderN2.value = n2;
+            sliderD2.value = d2;
+
+            badgeFrac1.textContent = `${n1} / ${d1}`;
+            badgeFrac2.textContent = `${n2} / ${d2}`;
+
+            const calc = calculateFractions();
+            const opSymbol = op === '+' ? '+' : (op === '-' ? '−' : (op === '*' ? '×' : '÷'));
+
+            // Том илэрхийллийн дэлгэц
+            expressionDisplay.innerHTML = `
+                ${formatFracHTML(n1, d1, 'text-blue-600')}
+                <span class="text-slate-400 font-bold">${opSymbol}</span>
+                ${formatFracHTML(n2, d2, 'text-purple-600')}
+                <span class="text-slate-400 font-bold">=</span>
+                ${formatFracHTML(calc.resN, calc.resD, 'text-emerald-600')}
+            `;
+
+            // Тооцооллын үр дүн карт
+            resultSimplified.innerHTML = formatFracHTML(calc.resN, calc.resD, 'text-emerald-700');
+
+            // Холимог бутархай ба аравтын бутархай
+            const decimalVal = (calc.resN / calc.resD).toFixed(2);
+            if (Math.abs(calc.resN) > calc.resD && calc.resD !== 1) {
+                const whole = Math.trunc(calc.resN / calc.resD);
+                const rem = Math.abs(calc.resN % calc.resD);
+                resultMixed.innerHTML = `
+                    <span class="text-sm text-slate-800">${whole} бүхэл ${rem}/${calc.resD}</span>
+                    <span class="text-xs text-slate-400 font-medium">≈ ${decimalVal}</span>
+                `;
+            } else {
+                resultMixed.innerHTML = `
+                    <span class="text-base text-slate-800">≈ ${decimalVal}</span>
+                    <span class="text-[11px] text-slate-400 font-normal">Аравтын хэлбэр</span>
+                `;
+            }
+
+            // Алхамчилсан бодолт
+            step1.textContent = calc.s1;
+            step2.textContent = calc.s2;
+            step3.textContent = calc.s3;
+            step4.textContent = calc.s4;
+
+            // Онолын тайлбар шинэчлэх
+            updateTheorySection(op);
+        }
+
+        // Сонгосон үйлдэлд тохирсон онолын тайлбар
+        function updateTheorySection(op) {
+            const theories = {
+                '+': `
+                    <div>
+                        <h3 class="font-bold text-slate-800 mb-1">Энгийн бутархайг нэмэх дүрэм:</h3>
+                        <p>Ижил хуваарьтай бутархайнуудыг нэмэхдээ хүртвэрүүдийг нэмж хүртвэрт, хуваарийг хэвээр бичнэ. Харин <strong>ялгаатай хуваарьтай</strong> бол эхлээд <strong>хамгийн бага ерөнхий хуваарьт</strong> оруулна.</p>
+                    </div>
+                    <div class="bg-blue-50 p-3 rounded-xl border border-blue-100 font-mono text-xs text-blue-900">
+                        Томьёо: a/b + c/d = (a·d + b·c) / (b·d)
+                    </div>
+                    <p class="text-xs text-slate-500">💡 <strong>Дүрслэл дээр:</strong> 'Эхлүүлэх' товчийг дарвал хоёр дугуй ижил хэсгүүдэд хуваагдаж, нийлбэр нь гурав дахь дугуйд нэгтгэгдэхийг харна уу.</p>
+                `,
+                '-': `
+                    <div>
+                        <h3 class="font-bold text-slate-800 mb-1">Энгийн бутархайг хасах дүрэм:</h3>
+                        <p>Ялгаатай хуваарьтай энгийн бутархайг хасахдаа эхлээд ерөнхий хуваарьт оруулж, эхний бутархайн хүртвэрээс хоёр дахь бутархайн хүртвэрийг хасна.</p>
+                    </div>
+                    <div class="bg-blue-50 p-3 rounded-xl border border-blue-100 font-mono text-xs text-blue-900">
+                        Томьёо: a/b − c/d = (a·d − b·c) / (b·d)
+                    </div>
+                    <p class="text-xs text-slate-500">💡 <strong>Зөвлөмж:</strong> Хэрэв I бутархай нь II бутархайгаас бага байвал хариу нь сөрөг бутархай гарна.</p>
+                `,
+                '*': `
+                    <div>
+                        <h3 class="font-bold text-slate-800 mb-1">Энгийн бутархайг үржүүлэх дүрэм:</h3>
+                        <p>Энгийн бутархайг энгийн бутархайгаар үржүүлэхдээ <strong>хүртвэрийг хүртвэрээр</strong> үржүүлж хүртвэрт, <strong>хуваарийг хуваариар</strong> үржүүлж хуваарьт бичнэ.</p>
+                    </div>
+                    <div class="bg-purple-50 p-3 rounded-xl border border-purple-100 font-mono text-xs text-purple-900">
+                        Томьёо: (a/b) × (c/d) = (a × c) / (b × d)
+                    </div>
+                    <p class="text-xs text-slate-500">💡 <strong>Дүрслэл дээр:</strong> Тэгш өнцөгтийн хэвтээ болон босоо огтлолцсон (давхардсан) хэсэг нь үржвэрийг илэрхийлнэ.</p>
+                `,
+                '/': `
+                    <div>
+                        <h3 class="font-bold text-slate-800 mb-1">Энгийн бутархайг хуваах дүрэм:</h3>
+                        <p>Нэг энгийн бутархайг нөгөө энгийн бутархайд хуваахдаа эхний бутархайг хоёр дахь бутархайн <strong>урвуу бутархайгаар үржүүлнэ</strong>.</p>
+                    </div>
+                    <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-100 font-mono text-xs text-emerald-900">
+                        Томьёо: (a/b) ÷ (c/d) = (a/b) × (d/c) = (a × d) / (b × c)
+                    </div>
+                    <p class="text-xs text-slate-500">💡 <strong>Санамж:</strong> c/d бутархайн урвуу нь d/c байна (хүртвэр, хуваарь байраа солино).</p>
+                `
+            };
+            theoryContent.innerHTML = theories[op];
+        }
+
+        // ==========================================
+        // CANVAS ДҮРСЛЭЛИЙН ФУНКЦҮҮД
+        // ==========================================
+
+        // Нэг дугуй бутархай (Pie Chart) зурах функц
+        function drawPieFraction(cx, cy, radius, num, den, fillColor, strokeColor, label, subLabel = '', commonDen = null) {
+            ctx.save();
+
+            // Дээд шошго
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 14px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, cx, cy - radius - 16);
+
+            // Дугуйн суурь (Хоосон хэсэг)
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.stroke();
+
+            // Хэрэв хүртвэр хуваариас их бол 1 бүтэн дугуйг дүүргээд үлдэгдлийг харуулна
+            const ratio = Math.max(0, Math.min(1, num / den));
+            const endAngle = -Math.PI / 2 + ratio * Math.PI * 2;
+
+            // Будагдсан сектор
+            if (num > 0) {
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, radius, -Math.PI / 2, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = fillColor;
+                ctx.fill();
+            } else if (num < 0) {
+                // Сөрөг утгатай үед улаавтар зураасаар тэмдэглэнэ
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.15)';
+                ctx.fill();
+            }
+
+            // Хуваалтын шугамууд (Секторууд)
+            const displayDen = commonDen || den;
+            if (displayDen <= 36) {
+                ctx.strokeStyle = strokeColor;
+                ctx.lineWidth = commonDen ? 1 : 1.5;
+                for (let i = 0; i < displayDen; i++) {
+                    const angle = -Math.PI / 2 + (i / displayDen) * Math.PI * 2;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+                    ctx.stroke();
+                }
+            }
+
+            // Гадна хүрээ
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = strokeColor;
+            ctx.stroke();
+
+            // Доод тайлбар
+            if (subLabel) {
+                ctx.fillStyle = '#475569';
+                ctx.font = '600 12px Inter, sans-serif';
+                ctx.fillText(subLabel, cx, cy + radius + 22);
+            }
+
+            ctx.restore();
+        }
+
+        // Талбайн загвар (Area Model - Үржүүлэх үйлдэлд зориулсан)
+        function drawAreaModel(width, height) {
+            const { n1, d1, n2, d2, progress } = state;
+            const calc = calculateFractions();
+
+            const boxSize = Math.min(width * 0.48, height * 0.62, 230);
+            const startX = (width - boxSize) / 2;
+            const startY = (height - boxSize) / 2 - 5;
+
+            // Гарчиг
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 14px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Талбайн загвар: (${n1}/${d1}) × (${n2}/${d2}) = ${calc.rawN}/${calc.rawD}`, width / 2, startY - 22);
+
+            // Үндсэн квадрат дэвсгэр
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(startX, startY, boxSize, boxSize);
+
+            const colW = boxSize / d1;
+            const rowH = boxSize / d2;
+
+            // 1) Босоо зурвасууд: n1 / d1 (Цэнхэр)
+            const animCols = Math.min(n1, d1) * (progress > 0 ? Math.min(1, progress * 2) : 1);
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.35)';
+            ctx.fillRect(startX, startY, animCols * colW, boxSize);
+
+            // 2) Хэвтээ зурвасууд: n2 / d2 (Нил ягаан)
+            const animRows = Math.min(n2, d2) * (progress > 0 ? Math.max(0, Math.min(1, (progress - 0.3) * 2)) : 1);
+            ctx.fillStyle = 'rgba(139, 92, 246, 0.35)';
+            ctx.fillRect(startX, startY, boxSize, animRows * rowH);
+
+            // 3) Давхардсан хэсэг (Үржвэр - Ногоон хүрээтэй)
+            if (animCols > 0 && animRows > 0) {
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.45)';
+                ctx.fillRect(startX, startY, animCols * colW, animRows * rowH);
+            }
+
+            // Босоо хуваалтын шугамууд (d1)
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i <= d1; i++) {
+                ctx.beginPath();
+                ctx.moveTo(startX + i * colW, startY);
+                ctx.lineTo(startX + i * colW, startY + boxSize);
+                ctx.stroke();
+            }
+
+            // Хэвтээ хуваалтын шугамууд (d2)
+            for (let j = 0; j <= d2; j++) {
+                ctx.beginPath();
+                ctx.moveTo(startX, startY + j * rowH);
+                ctx.lineTo(startX + boxSize, startY + j * rowH);
+                ctx.stroke();
+            }
+
+            // Гадна хүрээ
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(startX, startY, boxSize, boxSize);
+
+            // Тэмдэглэгээнүүд
+            ctx.fillStyle = '#2563eb';
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.fillText(`← ${n1}/${d1} →`, startX + (Math.min(n1, d1) * colW) / 2, startY + boxSize + 20);
+
+            ctx.save();
+            ctx.translate(startX - 16, startY + (Math.min(n2, d2) * rowH) / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillStyle = '#7c3aed';
+            ctx.fillText(`← ${n2}/${d2} →`, 0, 0);
+            ctx.restore();
+
+            // Доод тайлбар
+            ctx.fillStyle = '#059669';
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.fillText(`Давхардсан ногоон нүд: ${Math.min(n1, d1) * Math.min(n2, d2)} / Нийт нүд: ${d1 * d2}`, width / 2, startY + boxSize + 44);
+        }
+
+        // Үндсэн Canvas зурах функц
+        function drawSimulation() {
+            const rect = wrapper.getBoundingClientRect();
+            const width = rect.width;
+            const height = rect.height;
+
+            ctx.clearRect(0, 0, width, height);
+
+            // Арын зөөлөн тор (Grid)
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            const grid = 28;
+            for (let x = 0; x < width; x += grid) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for (let y = 0; y < height; y += grid) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+            }
+
+            const { n1, d1, n2, d2, op, progress } = state;
+            const calc = calculateFractions();
+
+            // Хэрэв ҮРЖҮҮЛЭХ үйлдэл бол Талбайн загвар (Area Model) харуулна
+            if (op === '*') {
+                drawAreaModel(width, height);
+                return;
+            }
+
+            // НЭМЭХ, ХАСАХ, ХУВААХ үйлдлүүдэд 3 дугуйн загвар харуулна
+            const radius = Math.min(width * 0.13, height * 0.25, 68);
+            const cy = height * 0.52;
+            const x1 = width * 0.2;
+            const x2 = width * 0.5;
+            const x3 = width * 0.8;
+
+            const commonD = (op === '+' || op === '-') ? lcm(d1, d2) : null;
+            const showCommon = (op === '+' || op === '-') && progress > 0.35;
+
+            // 1-р дугуй: I Бутархай
+            drawPieFraction(
+                x1, cy, radius,
+                n1, d1,
+                'rgba(59, 130, 246, 0.75)', '#1d4ed8',
+                `${n1}/${d1}`,
+                n1 > d1 ? `(${(n1 / d1).toFixed(2)} бүтэн)` : 'I бутархай',
+                showCommon ? commonD : null
+            );
+
+            // Үйлдлийн тэмдэг (x1 ба x2 хооронд)
+            ctx.fillStyle = '#475569';
+            ctx.font = 'extrabold 26px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            const opSymbol = op === '+' ? '+' : (op === '-' ? '−' : '÷');
+            ctx.fillText(opSymbol, (x1 + x2) / 2, cy + 8);
+
+            // 2-р дугуй: II Бутархай (Хуваах үед анимейшнээр урвуу болно)
+            if (op === '/' && progress > 0.45) {
+                drawPieFraction(
+                    x2, cy, radius,
+                    d2, n2,
+                    'rgba(168, 85, 247, 0.75)', '#6d28d9',
+                    `Урвуу: ${d2}/${n2}`,
+                    `(Анхны: ${n2}/${d2})`
+                );
+            } else {
+                drawPieFraction(
+                    x2, cy, radius,
+                    n2, d2,
+                    'rgba(139, 92, 246, 0.75)', '#6d28d9',
+                    `${n2}/${d2}`,
+                    n2 > d2 ? `(${(n2 / d2).toFixed(2)} бүтэн)` : 'II бутархай',
+                    showCommon ? commonD : null
+                );
+            }
+
+            // Тэнцүүгийн тэмдэг (x2 ба x3 хооронд)
+            ctx.fillStyle = '#475569';
+            ctx.font = 'extrabold 26px Inter, sans-serif';
+            ctx.fillText('=', (x2 + x3) / 2, cy + 8);
+
+            // 3-р дугуй: Үр дүн
+            const animFactor = state.isPlaying ? Math.min(1, progress * 1.3) : 1;
+            const dispResN = calc.resN * animFactor;
+            const resLabel = calc.resD === 1 ? `${calc.resN}` : `${calc.resN}/${calc.resD}`;
+
+            drawPieFraction(
+                x3, cy, radius,
+                dispResN, calc.resD,
+                calc.resN < 0 ? 'rgba(239, 68, 68, 0.7)' : 'rgba(16, 185, 129, 0.8)',
+                calc.resN < 0 ? '#b91c1c' : '#047857',
+                `Хариу: ${resLabel}`,
+                calc.resN < 0 ? 'Сөрөг утга' : (calc.resN > calc.resD ? '1-ээс их (засагдах)' : 'Үр дүн')
+            );
+
+            // Анимейшний явцын тайлбар (Дээд хэсэгт)
+            ctx.font = '600 13px Inter, sans-serif';
+            ctx.fillStyle = '#3b82f6';
+            if (state.isPlaying) {
+                if (op === '+' || op === '-') {
+                    ctx.fillText(
+                        progress < 0.4
+                            ? 'Алхам 1: Хоёр бутархайг ажиглаж байна...'
+                            : `Алхам 2: Ерөнхий хуваарь (${commonD}) болгон хувааж нэгтгэлээ!`,
+                        width / 2, 28
+                    );
+                } else if (op === '/') {
+                    ctx.fillText(
+                        progress < 0.45
+                            ? 'Алхам 1: Хуваах үйлдэл...'
+                            : `Алхам 2: II бутархайг урвуу (${d2}/${n2}) болгож үржүүллээ!`,
+                        width / 2, 28
+                    );
+                }
+            } else {
+                ctx.fillStyle = '#64748b';
+                ctx.fillText('Анимейшн харах бол "Эхлүүлэх" товчийг дарна уу', width / 2, 28);
+            }
+        }
+
+        // Анимейшн давталт (Animation Loop)
+        function animate() {
+            if (state.isPlaying) {
+                state.progress += 0.008;
+                if (state.progress >= 1) {
+                    state.progress = 1;
+                    state.isPlaying = false;
+                    animStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-emerald-700">Анимейшн дууслаа!</span>`;
+                }
+            }
+            drawSimulation();
+            requestAnimationFrame(animate);
+        }
+
+        // ==========================================
+        // ҮЙЛ ЯВДЛЫН СОНСОГЧИД (EVENT LISTENERS)
+        // ==========================================
+
+        // Гулсуурын өөрчлөлтүүд
+        sliderN1.addEventListener('input', (e) => {
+            state.n1 = parseInt(e.target.value, 10);
+            state.progress = 0;
+            updateUI();
+        });
+
+        sliderD1.addEventListener('input', (e) => {
+            state.d1 = parseInt(e.target.value, 10);
+            state.progress = 0;
+            updateUI();
+        });
+
+        sliderN2.addEventListener('input', (e) => {
+            state.n2 = parseInt(e.target.value, 10);
+            state.progress = 0;
+            updateUI();
+        });
+
+        sliderD2.addEventListener('input', (e) => {
+            state.d2 = parseInt(e.target.value, 10);
+            state.progress = 0;
+            updateUI();
+        });
+
+        // Үйлдэл солих товчлуурууд (+, -, *, /)
+        opBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                opBtns.forEach(b => {
+                    b.className = "op-btn flex-1 md:flex-none px-4 py-1.5 rounded-lg text-sm font-bold text-slate-600 hover:text-slate-900 transition-all";
+                });
+                btn.className = "op-btn flex-1 md:flex-none px-4 py-1.5 rounded-lg text-sm font-bold bg-white text-blue-600 shadow-sm transition-all";
+
+                state.op = btn.getAttribute('data-op');
+                state.progress = 0;
+                state.isPlaying = false;
+                updateUI();
+            });
+        });
+
+        // Эхлүүлэх товч
+        btnStart.addEventListener('click', () => {
+            if (state.progress >= 1) state.progress = 0;
+            state.isPlaying = true;
+            animStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span><span>Тооцооллын анимейшн явагдаж байна...</span>`;
+        });
+
+        // Зогсоох товч
+        btnStop.addEventListener('click', () => {
+            state.isPlaying = false;
+            animStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Түр зогссон</span>`;
+        });
+
+        // Дахин эхлүүлэх товч
+        btnReset.addEventListener('click', () => {
+            state.isPlaying = false;
+            state.progress = 0;
+            state.n1 = 1;
+            state.d1 = 2;
+            state.n2 = 1;
+            state.d2 = 3;
+            animStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500"></span><span>Анхны төлөвт шилжлээ</span>`;
+            updateUI();
+        });
+
+        // Санамсаргүй бутархай үүсгэх
+        btnRandom.addEventListener('click', () => {
+            state.isPlaying = false;
+            state.progress = 0;
+            state.d1 = Math.floor(Math.random() * 6) + 2; // 2..7
+            state.n1 = Math.floor(Math.random() * state.d1) + 1; // 1..d1
+            state.d2 = Math.floor(Math.random() * 6) + 2; // 2..7
+            state.n2 = Math.floor(Math.random() * state.d2) + 1; // 1..d2
+            updateUI();
+        });
+
+        // Хуудас бүрэн ачаалсны дараа эхлүүлэх
+        window.onload = function () {
+            resizeCanvas();
+            updateUI();
+            animate();
+        };
+    </script>
+</body>
+</html>
